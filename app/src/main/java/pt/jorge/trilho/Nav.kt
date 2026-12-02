@@ -48,6 +48,14 @@ object Nav {
 
     fun hasSaved(ctx: Context) = gpxFile(ctx).exists()
 
+    /** Velocidade da voz (1.0 = normal do telemóvel). Por defeito um pouco mais lenta. */
+    val rates = floatArrayOf(0.6f, 0.7f, 0.8f, 0.9f, 1.0f)
+    val rateNames = arrayOf("Muito lenta", "Lenta", "Um pouco lenta", "Quase normal", "Normal")
+    fun speechRate(ctx: Context): Float =
+        ctx.getSharedPreferences("app", Context.MODE_PRIVATE).getFloat("rate", 0.8f)
+    fun setSpeechRate(ctx: Context, r: Float) =
+        ctx.getSharedPreferences("app", Context.MODE_PRIVATE).edit().putFloat("rate", r).apply()
+
     /** Apaga o percurso atual, os cruzamentos guardados e o mapa guardado no telemóvel. */
     fun clear(ctx: Context) {
         val app = ctx.applicationContext

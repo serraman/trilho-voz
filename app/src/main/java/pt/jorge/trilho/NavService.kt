@@ -180,6 +180,7 @@ class NavService : Service(), LocationListener {
         if (t == null || !ttsReady) { pending.add(text); return }
         requestFocus()
         speaking.incrementAndGet()
+        t.setSpeechRate(Nav.speechRate(this))
         t.speak(text, TextToSpeech.QUEUE_ADD, null, "u${utt++}")
     }
 

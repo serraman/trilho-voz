@@ -143,7 +143,7 @@ class MainActivity : Activity() {
             setOnClickListener { action() }
             row.addView(this, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
-        button("Abrir GPX") { pickGpx() }
+        button("Menu") { pickGpx() }
         btStart = button("Iniciar") { toggleNav() }
         button("Onde estou?") { whereAmI() }
         button("Centrar") { center() }
@@ -316,14 +316,59 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------ ações
 
     private fun pickGpx() {
-        if (Nav.track == null || Nav.loading) { openPicker(); return }
+        val items = mutableListOf("Abrir um ficheiro GPX", "Velocidade da voz")
+        if (Nav.track != null && !Nav.loading) items.add("Apagar o percurso e limpar a memória")
         AlertDialog.Builder(this)
-            .setTitle(Nav.track?.name ?: "Percurso")
-            .setItems(arrayOf("Abrir outro GPX", "Apagar o percurso e limpar a memória")) { _, which ->
-                if (which == 0) openPicker() else confirmClear()
+            .setTitle(Nav.track?.name ?: "Trilho em Voz")
+            .setItems(items.toTypedArray()) { _, which ->
+                when (which) {
+                    0 -> openPicker()
+                    1 -> chooseRate()
+                    else -> confirmClear()
+                }
             }
             .setNegativeButton("Cancelar", null)
             .show()
+    }
+
+    private var testTts: android.speech.tts.TextToSpeech? = null
+
+    private fun chooseRate() {
+        val cur = Nav.speechRate(this)
+        var sel = Nav.rates.indexOfFirst { Math.abs(it - cur) < 0.01f }.let { if (it < 0) 2 else it }
+        AlertDialog.Builder(this)
+            .setTitle("Velocidade da voz")
+            .setSingleChoiceItems(Nav.rateNames, sel) { _, which ->
+                sel = which
+                Nav.setSpeechRate(this, Nav.rates[which])
+                testVoice(Nav.rates[which])
+            }
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    private fun testVoice(rate: Float) {
+        val text = "Daqui a 50 metros, vire na próxima à direita."
+        val t = testTts
+        if (t != null) {
+            t.stop(); t.setSpeechRate(rate)
+            t.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "teste")
+            return
+        }
+        testTts = android.speech.tts.TextToSpeech(this) { st ->
+            val tt = testTts ?: return@TextToSpeech
+            if (st == android.speech.tts.TextToSpeech.SUCCESS) {
+                tt.setLanguage(java.util.Locale("pt", "PT"))
+                tt.setSpeechRate(rate)
+                tt.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "teste")
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        testTts?.shutdown()
+        testTts = null
+        super.onDestroy()
     }
 
     private fun confirmClear() {
