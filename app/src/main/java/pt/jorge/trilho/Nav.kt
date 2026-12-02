@@ -48,6 +48,23 @@ object Nav {
 
     fun hasSaved(ctx: Context) = gpxFile(ctx).exists()
 
+    /** Apaga o percurso atual, os cruzamentos guardados e o mapa guardado no telemóvel. */
+    fun clear(ctx: Context) {
+        val app = ctx.applicationContext
+        track = null
+        route = null
+        navigator = null
+        lastLat = Double.NaN
+        lastLon = Double.NaN
+        lastHeading = Double.NaN
+        gpxFile(app).delete()
+        mapFile(app).delete()
+        mapHashFile(app).delete()
+        File(app.cacheDir, "osmdroid").deleteRecursively()
+        info = "Percurso apagado. Abra um ficheiro GPX para começar."
+        changed()
+    }
+
     /** Carrega um GPX novo (de um Uri) ou o último guardado (uri = null). Corre numa thread própria. */
     fun load(ctx: Context, uri: Uri?) {
         if (loading) return

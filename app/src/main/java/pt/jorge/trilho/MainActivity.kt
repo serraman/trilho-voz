@@ -316,6 +316,31 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------ ações
 
     private fun pickGpx() {
+        if (Nav.track == null || Nav.loading) { openPicker(); return }
+        AlertDialog.Builder(this)
+            .setTitle(Nav.track?.name ?: "Percurso")
+            .setItems(arrayOf("Abrir outro GPX", "Apagar o percurso e limpar a memória")) { _, which ->
+                if (which == 0) openPicker() else confirmClear()
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun confirmClear() {
+        AlertDialog.Builder(this)
+            .setMessage("Apagar o percurso atual, os cruzamentos e o mapa guardados no telemóvel?")
+            .setPositiveButton("Apagar") { _, _ ->
+                if (Nav.running) startService(Intent(this, NavService::class.java).setAction(NavService.ACTION_STOP))
+                Nav.clear(this)
+                map.tileProvider.clearTileCache()
+                map.controller.setZoom(7.0)
+                map.controller.setCenter(GeoPoint(39.5, -8.0))
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun openPicker() {
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
