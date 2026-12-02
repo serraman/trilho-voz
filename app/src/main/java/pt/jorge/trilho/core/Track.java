@@ -154,8 +154,10 @@ public final class Track {
         Proj best = null;
         double coslat = Math.cos(Math.toRadians(plat));
         double k = Math.PI / 180 * Geo.R;
-        for (int i = 0; i < size() - 1; i++) {
-            if (cum[i + 1] < from || cum[i] > to) continue;
+        int i0 = Math.max(0, indexAt(Math.max(0, from)) - 1);
+        for (int i = i0; i < size() - 1; i++) {
+            if (cum[i] > to) break;
+            if (cum[i + 1] < from) continue;
             double ax = (lon[i] - plon) * coslat * k, ay = (lat[i] - plat) * k;
             double bx = (lon[i + 1] - plon) * coslat * k, by = (lat[i + 1] - plat) * k;
             double dx = bx - ax, dy = by - ay;
@@ -184,8 +186,10 @@ public final class Track {
     public java.util.List<Proj> candidates(double plat, double plon, double from, double to, double thr) {
         // mínimos locais da distância ao longo do percurso (cada passagem dá pelo menos um)
         java.util.List<Proj> segs = new java.util.ArrayList<>();
-        for (int i = 0; i < size() - 1; i++) {
-            if (cum[i + 1] < from || cum[i] > to) continue;
+        int i0 = Math.max(0, indexAt(Math.max(0, from)) - 1);
+        for (int i = i0; i < size() - 1; i++) {
+            if (cum[i] > to) break;
+            if (cum[i + 1] < from) continue;
             double len = cum[i + 1] - cum[i];
             double eps = Math.min(1e-6, len / 4);
             Proj p = project(plat, plon, cum[i] + eps, cum[i + 1] - eps);

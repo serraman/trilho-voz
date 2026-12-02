@@ -23,6 +23,8 @@ public final class Navigator {
     private boolean startedOnce = false;
     private double lastReminder = 0;
     private double crossDist = 0;
+    private double speed = 1.3, speedProg = -1;   // velocidade estimada (m/s), para antecipar os avisos
+    private long speedTime = 0;
     private String nextLine = "À espera do GPS…";
 
     public Navigator(Route route, Speaker sp) {
@@ -151,6 +153,7 @@ public final class Navigator {
         wrongWay = false;
         lastReminder = along;
         lastOffDist = -1;
+        speedProg = -1;
         // avisos de viragens já passadas não se fazem
         for (Route.Event e : route.events) {
             if (e.d < along - 5) { e.far = e.near = e.now = e.straight = true; }
@@ -164,6 +167,15 @@ public final class Navigator {
 
     private void onTrack(long now) {
         double total = route.length();
+        if (speedProg >= 0 && now - speedTime >= 3000) {
+            double v = (progress - speedProg) / ((now - speedTime) / 1000.0);
+            if (v >= 0 && v < 20) speed = speed * 0.6 + v * 0.4;
+            speedProg = progress; speedTime = now;
+        } else if (speedProg < 0) { speedProg = progress; speedTime = now; }
+        // a pé os avisos são a 250 / 50 m e "agora" a ~18 m; de bicicleta vêm mais cedo
+        double dNow = Math.max(18, speed * 4);
+        double dNear = Math.max(60, speed * 12);
+        double dFar = Math.max(250, speed * 35);
         if (progress >= total - 20) {
             state = State.FINISHED;
             say("Chegou ao fim do percurso. Parabéns!");
@@ -209,7 +221,7 @@ public final class Navigator {
             }
             if (next == null) next = e;
             if (e != next) break;
-            if (x <= 18) {
+            if (x <= dNow) {
                 e.now = e.near = e.far = true;
                 lastReminder = progress;
                 String s = nowPhrase(e);
@@ -221,10 +233,10 @@ public final class Navigator {
                     }
                 }
                 say(cap(s) + ".");
-            } else if (x <= 60 && !e.near) {
+            } else if (x <= dNear && !e.near) {
                 e.near = e.far = true;
                 say("Daqui a " + fmt(round(x, 10)) + ", " + phrase(e) + ".");
-            } else if (x <= 250 && x > 120 && !e.far) {
+            } else if (x <= dFar && x > dNear + 60 && !e.far) {
                 e.far = true;
                 say("Daqui a " + fmt(x) + ", " + phrase(e) + ".");
             }

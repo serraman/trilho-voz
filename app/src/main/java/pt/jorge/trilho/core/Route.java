@@ -69,14 +69,53 @@ public final class Route {
     private void buildJunctions(List<JunctionIn> js) {
         double total = track.length();
         List<Junction> raw = new ArrayList<>();
+        // grelha dos pontos do percurso (~35 m) para encontrar depressa os cruzamentos perto do trilho
+        java.util.HashMap<Long, List<Integer>> grid = new java.util.HashMap<>();
+        for (int i = 0; i < track.size(); i++) {
+            grid.computeIfAbsent(cell(track.lat[i], track.lon[i], 0, 0), k -> new ArrayList<>()).add(i);
+        }
+        List<Track.Proj> found = new ArrayList<>();
         for (JunctionIn j : js) {
-            Track.Proj p = track.project(j.lat, j.lon);
-            if (p == null || p.cross > 12) continue;
-            if (p.along < 10 || p.along > total - 10) continue;
+            found.clear();
+            List<Double> alongs = new ArrayList<>();
+            for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
+                List<Integer> l = grid.get(cell(j.lat, j.lon, a, b));
+                if (l == null) continue;
+                for (int i : l) {
+                    if (Geo.dist(j.lat, j.lon, track.lat[i], track.lon[i]) < 20) alongs.add(track.cum[i]);
+                }
+            }
+            if (alongs.isEmpty()) continue;
+            Collections.sort(alongs);
+            double start = alongs.get(0), prev = start;
+            for (int k = 1; k <= alongs.size(); k++) {
+                if (k == alongs.size() || alongs.get(k) - prev > 50) {
+                    Track.Proj p = track.project(j.lat, j.lon, start - 10, prev + 10);
+                    if (p != null) found.add(p);
+                    if (k < alongs.size()) start = alongs.get(k);
+                }
+                if (k < alongs.size()) prev = alongs.get(k);
+            }
+            for (Track.Proj p : found) addJunction(raw, j, p, total);
+        }
+        Collections.sort(raw, (a, b) -> Double.compare(a.d, b.d));
+        mergeJunctions(raw);
+    }
+
+    private static long cell(double lat, double lon, int da, int db) {
+        long a = (long) Math.floor(lat * 3000) + da;
+        long b = (long) Math.floor(lon * 2500) + db;
+        return (a << 32) ^ (b & 0xffffffffL);
+    }
+
+    private void addJunction(List<Junction> raw, JunctionIn j, Track.Proj p, double total) {
+        {
+            if (p == null || p.cross > 12) return;
+            if (p.along < 10 || p.along > total - 10) return;
             double bin = track.bearingBetween(p.along - 20, p.along);
             double bout = track.bearingBetween(p.along, p.along + 20);
             int n = j.branches.size();
-            if (n < 3) continue;
+            if (n < 3) return;
             double[] bb = new double[n];
             for (int i = 0; i < n; i++) bb[i] = Geo.bearing(j.lat, j.lon, j.branches.get(i)[0], j.branches.get(i)[1]);
             int inIdx = -1, outIdx = -1;
@@ -104,10 +143,12 @@ public final class Route {
                 if (rel > 15 && rel < 170) J.right = true;
                 if (rel < -15 && rel > -170) J.left = true;
             }
-            if (J.side.isEmpty()) continue;
+            if (J.side.isEmpty()) return;
             raw.add(J);
         }
-        Collections.sort(raw, (a, b) -> Double.compare(a.d, b.d));
+    }
+
+    private void mergeJunctions(List<Junction> raw) {
         // juntar cruzamentos muito próximos (ex.: dois nós do mesmo cruzamento)
         for (Junction J : raw) {
             if (!junctions.isEmpty()) {
